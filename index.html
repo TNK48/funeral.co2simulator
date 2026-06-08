@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>葬儀場 CO2濃度シミュレーター</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f0efe9;
+    --border: rgba(0,0,0,0.10);
+    --border-strong: rgba(0,0,0,0.20);
+    --text: #1a1a18;
+    --text-muted: #6b6b66;
+    --text-faint: #9e9e98;
+    --green: #1a7a54;
+    --green-bg: #e8f4ef;
+    --amber: #c47a0a;
+    --amber-bg: #fdf3e0;
+    --red: #c0392b;
+    --red-bg: #fdecea;
+    --blue: #1a5fa8;
+    --blue-bg: #e8f0fa;
+    --accent: #1a7a54;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-icon {
+    width: 28px; height: 28px;
+    background: var(--green);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .header-icon svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  header h1 { font-size: 15px; font-weight: 700; color: var(--text); }
+  .header-sub { font-size: 12px; color: var(--text-muted); margin-left: auto; }
+
+  .main { max-width: 900px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  .notice {
+    background: var(--amber-bg);
+    border: 1px solid #f0c060;
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #7a4e00;
+    margin-bottom: 20px;
+    display: flex; align-items: flex-start; gap: 8px;
+  }
+  .notice svg { width:14px;height:14px;stroke:#c47a0a;fill:none;stroke-width:2;flex-shrink:0;margin-top:1px; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .panel-title::before {
+    content: '';
+    width: 3px; height: 14px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .input-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+  .field input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(26,122,84,0.12);
+  }
+  .field .hint { font-size: 11px; color: var(--text-faint); line-height: 1.4; }
+
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  .btn-run {
+    width: 100%;
+    padding: 13px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 4px;
+  }
+  .btn-run:hover { background: #145f40; }
+  .btn-run:active { transform: scale(0.98); }
+  .btn-run svg { width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+
+  /* アドバイスボタン */
+  .btn-advice {
+    width: 100%;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--surface);
+    color: var(--blue);
+    border: 1.5px solid var(--blue);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 12px;
+  }
+  .btn-advice:hover { background: var(--blue-bg); }
+  .btn-advice:active { transform: scale(0.98); }
+  .btn-advice svg { width:16px;height:16px;stroke:var(--blue);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
+  .btn-advice:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .alert {
+    border-radius: var(--radius);
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 12px;
+    display: none;
+    align-items: flex-start; gap: 8px;
+    line-height: 1.5;
+  }
+  .alert svg { width:16px;height:16px;stroke-width:2;flex-shrink:0;margin-top:1px; }
+  .alert-danger { background: var(--red-bg); color: var(--red); border: 1px solid #f0b0a8; }
+  .alert-danger svg { stroke: var(--red); fill: none; }
+  .alert-warning { background: var(--amber-bg); color: #7a4e00; border: 1px solid #f0c060; }
+  .alert-warning svg { stroke: var(--amber); fill: none; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .metric {
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+  }
+  .metric .mlabel { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+  .metric .mvalue { font-size: 20px; font-weight: 700; font-family: 'DM Mono', monospace; color: var(--text); }
+  .metric .munit { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+  .metric.highlight .mvalue { color: var(--red); }
+  .metric.ok .mvalue { color: var(--green); }
+
+  .chart-area {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    margin-bottom: 12px;
+  }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    font-size: 11px; color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-swatch { width: 20px; height: 3px; border-radius: 2px; }
+
+  .formula-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-top: 8px;
+  }
+  .formula-box .f-title { font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+  .formula-box .f-eq {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.7;
+    word-break: break-all;
+  }
+  .formula-box .f-note { font-size: 11px; color: var(--text-faint); margin-top: 8px; line-height: 1.6; }
+
+  /* AIアドバイスパネル */
+  .advice-panel {
+    background: var(--blue-bg);
+    border: 1.5px solid #aac8f0;
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .advice-panel.visible { display: block; }
+  .advice-header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 14px;
+  }
+  .advice-header svg { width:18px;height:18px;stroke:var(--blue);fill:none;stroke-width:2;flex-shrink:0; }
+  .advice-header .atitle { font-size: 14px; font-weight: 700; color: var(--blue); }
+  .advice-header .alevel {
+    margin-left: auto;
+    font-size: 11px; font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+  }
+  .level-safe { background: var(--green-bg); color: var(--green); }
+  .level-caution { background: var(--amber-bg); color: #7a4e00; }
+  .level-danger { background: var(--red-bg); color: var(--red); }
+
+  .advice-section { margin-bottom: 14px; }
+  .advice-section:last-child { margin-bottom: 0; }
+  .advice-section-title {
+    font-size: 12px; font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(26,95,168,0.15);
+  }
+  .advice-list {
+    list-style: none;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .advice-list li {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+    padding-left: 16px;
+    position: relative;
+  }
+  .advice-list li::before {
+    content: '▸';
+    position: absolute; left: 0;
+    color: var(--blue);
+    font-size: 10px;
+    top: 3px;
+  }
+  .advice-list li.urgent::before { content: '⚠'; color: var(--red); }
+  .advice-list li.urgent { color: var(--red); font-weight: 500; }
+
+  .advice-loading {
+    display: flex; align-items: center; gap: 10px;
+    color: var(--text-muted); font-size: 13px; padding: 8px 0;
+  }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(26,95,168,0.2);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 600px) {
+    .main { padding: 16px 14px 48px; }
+    .input-grid { grid-template-columns: 1fr 1fr; }
+    .chart-area { height: 240px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">
+    <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2z"/><path d="M12 8v4l3 3"/></svg>
+  </div>
+  <h1>葬儀場 CO2濃度シミュレーター</h1>
+  <span class="header-sub">橋本モデル（建築環境工学）</span>
+</header>
+
+<div class="main">
+
+  <div class="notice">
+    <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    本ツールはシミュレーションです。実際の安全管理はCO2センサーによる現地測定を優先してください。
+  </div>
+
+  <!-- 部屋の寸法 -->
+  <div class="panel">
+    <div class="panel-title">部屋の寸法</div>
+    <div class="input-grid">
+      <div class="field">
+        <label>縦（m）</label>
+        <input type="number" id="room_l" placeholder="例：8" min="1" max="50" step="0.1">
+      </div>
+      <div class="field">
+        <label>横（m）</label>
+        <input type="number" id="room_w" placeholder="例：4" min="1" max="50" step="0.1">
+      </div>
+      <div class="field">
+        <label>高さ（m）</label>
+        <input type="number" id="room_h" placeholder="例：2.4" min="1" max="10" step="0.1">
+      </div>
+      <div class="field" style="display:flex;flex-direction:column;justify-content:flex-end;">
+        <label>室容積（自動計算）</label>
+        <div style="padding:8px 10px;font-family:'DM Mono',monospace;font-size:14px;font-weight:500;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-muted);" id="vol_display">— m³</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 換気・初期条件 -->
+  <div class="panel">
+    <div class="panel-title">換気・初期条件</div>
+    <div class="input-grid">
+      <div class="field">
+        <label>換気回数（回/hr）</label>
+        <input type="number" id="vent" value="0.5" min="0.05" max="20" step="0.05">
+        <span class="hint">葬儀場実測値：0.5〜0.6回/hr（建築基準法最低基準と同水準）※専門家と要確認</span>
+      </div>
+      <div class="field">
+        <label>外気CO2濃度（ppm）</label>
+        <input type="number" id="co2_out" value="400" min="350" max="600" step="10">
+        <span class="hint">通常：約400 ppm</span>
+      </div>
+      <div class="field">
+        <label>初期室内CO2濃度（ppm）</label>
+        <input type="number" id="co2_init" value="700" min="400" max="5000" step="50">
+        <span class="hint">作業開始前の実測値（不明な場合は700 ppm）</span>
+      </div>
+      <div class="field">
+        <label>シミュレーション時間（分）</label>
+        <input type="number" id="sim_time" value="240" min="30" max="480" step="30">
+        <span class="hint">一晩放置を想定する場合は480分を推奨</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CO2発生源 -->
+  <div class="panel">
+    <div class="panel-title">CO2発生源</div>
+    <div class="input-grid">
+      <div class="field">
+        <label>ドライアイス気化速度（L/min）</label>
+        <input type="number" id="di_rate" value="3.59" min="0" max="20" step="0.01">
+        <span class="hint">※推定値（松戸市実測・12℃環境、784g/116分）。気温・状況により変動。</span>
+      </div>
+      <div class="field">
+        <label>在室者数（人）</label>
+        <input type="number" id="persons" placeholder="例：3" min="0" max="50" step="1">
+        <span class="hint">1人あたり0.299 L/min（安静時）</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <button class="btn-run" onclick="runSim()">
+      <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      シミュレーション実行
+    </button>
+  </div>
+
+  <!-- アラート -->
+  <div id="alert_danger" class="alert alert-danger">
+    <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span id="alert_danger_msg"></span>
+  </div>
+  <div id="alert_warning" class="alert alert-warning">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span id="alert_warning_msg"></span>
+  </div>
+
+  <!-- 結果パネル -->
+  <div class="panel hidden" id="result_panel">
+    <div class="panel-title">シミュレーション結果</div>
+
+    <div class="metrics" id="metrics">
+      <div class="metric">
+        <div class="mlabel">CO2発生速度（合計）</div>
+        <div class="mvalue" id="m_g">—</div>
+        <div class="munit">L/min</div>
+      </div>
+      <div class="metric">
+        <div class="mlabel">室容積</div>
+        <div class="mvalue" id="m_v">—</div>
+        <div class="munit">m³</div>
+      </div>
+      <div class="metric">
+        <div class="mlabel">平衡CO2濃度（理論上限）</div>
+        <div class="mvalue" id="m_ceq">—</div>
+        <div class="munit">ppm</div>
+      </div>
+      <div class="metric" id="m_warn_card">
+        <div class="mlabel" id="m_warn_label">5,000 ppm 到達</div>
+        <div class="mvalue" id="m_warn_time">—</div>
+        <div class="munit" id="m_warn_unit">分後</div>
+      </div>
+    </div>
+
+    <div class="legend" id="legend">
+      <div class="legend-item"><div class="legend-swatch" style="background:#1a7a54"></div>シミュレーション結果</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#1a5fa8"></div>2,000 ppm（注意）</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#c47a0a"></div>5,000 ppm（頭痛・倦怠）</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#c0392b"></div>40,000 ppm（酸欠危険）</div>
+    </div>
+
+    <div class="chart-area">
+      <canvas id="co2chart" role="img" aria-label="CO2濃度の時間変化グラフ">CO2濃度の時間変化</canvas>
+    </div>
+
+    <!-- アドバイスボタン -->
+    <button class="btn-advice" id="btn_advice" onclick="showAdvice()">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      安全対策アドバイスを見る（AI）
+    </button>
+
+    <div class="formula-box">
+      <div class="f-title">計算式（橋本モデル / 建築環境工学 式2.33）</div>
+      <div class="f-eq">C(t) = C₀ + (Cs − C₀)·exp(−n·t/60) + 10⁶·G / (1000·n·V/60) · (1 − exp(−n·t/60))</div>
+      <div class="f-note">
+        C₀：外気CO2濃度　Cs：初期室内CO2濃度　n：換気回数（回/hr）　V：室容積（m³）　G：CO2発生速度（L/min）　t：経過時間（min）<br>
+        松戸市（換気0.6回/hr, 5,000 ppm@116分）・津島市（換気0.5回/hr, 14,000 ppm@240分）の実測値と整合を確認済み。<br>
+        ドライアイス気化速度は松戸市実測データ1点（784g/116分、12℃、3.59 L/min）から線形近似で推定しており、温度・環境条件によって変動します。本値はあくまで推定値です。
+      </div>
+    </div>
+  </div>
+
+  <!-- AIアドバイスパネル -->
+  <div class="advice-panel" id="advice_panel">
+    <div class="advice-header">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <span class="atitle">安全対策アドバイス</span>
+      <span class="alevel" id="advice_level_badge">—</span>
+    </div>
+    <div id="advice_content">
+      <div class="advice-loading"><div class="spinner"></div>生成中...</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let chartInstance = null;
+let simResult = null; // シミュレーション結果を保存
+
+function updateVol() {
+  const L = parseFloat(document.getElementById('room_l').value) || 0;
+  const W = parseFloat(document.getElementById('room_w').value) || 0;
+  const H = parseFloat(document.getElementById('room_h').value) || 0;
+  const vol = L * W * H;
+  document.getElementById('vol_display').textContent = vol > 0 ? vol.toFixed(1) + ' m³' : '— m³';
+}
+['room_l','room_w','room_h'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updateVol);
+});
+
+function runSim() {
+  const L = parseFloat(document.getElementById('room_l').value);
+  const W = parseFloat(document.getElementById('room_w').value);
+  const H = parseFloat(document.getElementById('room_h').value);
+  const n = parseFloat(document.getElementById('vent').value) || 0.5;
+  const C0 = parseFloat(document.getElementById('co2_out').value) || 400;
+  const Cs = parseFloat(document.getElementById('co2_init').value) || 700;
+  const Gdi = parseFloat(document.getElementById('di_rate').value) || 3.59;
+  const persons = parseInt(document.getElementById('persons').value) || 0;
+  const simMin = parseInt(document.getElementById('sim_time').value) || 240;
+
+  if (!L || !W || !H) {
+    alert('部屋の寸法（縦・横・高さ）を入力してください。');
+    return;
+  }
+
+  const Ghm = persons * 0.299;
+  const G = Gdi + Ghm;
+  const V_m3 = L * W * H;
+  const V = V_m3;
+  const Ceq = C0 + 1000000 * G / (1000 * n * V / 60);
+
+  const step = 5;
+  const times = [], concs = [];
+  for (let t = 0; t <= simMin; t += step) {
+    const C = C0 + (Cs - C0) * Math.exp(-n * t / 60) + 1000000 * G / (1000 * n * V / 60) * (1 - Math.exp(-n * t / 60));
+    times.push(t);
+    concs.push(Math.round(C));
+  }
+
+  let t2000 = null, t5000 = null, t40000 = null;
+  for (let i = 0; i < times.length; i++) {
+    if (t2000 === null && concs[i] >= 2000) t2000 = times[i];
+    if (t5000 === null && concs[i] >= 5000) t5000 = times[i];
+    if (t40000 === null && concs[i] >= 40000) t40000 = times[i];
+  }
+
+  // シミュレーション結果を保存（アドバイス生成に使用）
+  simResult = { Ceq, t2000, t5000, t40000, n, G, Gdi, V_m3, persons, simMin };
+
+  // アドバイスパネルをリセット
+  document.getElementById('advice_panel').classList.remove('visible');
+  document.getElementById('btn_advice').disabled = false;
+
+  // Alerts
+  const dEl = document.getElementById('alert_danger');
+  const wEl = document.getElementById('alert_warning');
+  if (t40000 !== null) {
+    document.getElementById('alert_danger_msg').textContent =
+      `酸欠危険レベル（40,000 ppm）に ${t40000} 分で到達します。即時退室・換気強化が必要です。`;
+    dEl.style.display = 'flex';
+  } else { dEl.style.display = 'none'; }
+  if (Ceq >= 5000) {
+    document.getElementById('alert_warning_msg').textContent =
+      `この条件では平衡CO2濃度が ${Math.round(Ceq).toLocaleString()} ppmに達します（頭痛・倦怠の恐れ）。換気強化を検討してください。`;
+    wEl.style.display = 'flex';
+  } else { wEl.style.display = 'none'; }
+
+  // Metrics
+  document.getElementById('result_panel').classList.remove('hidden');
+  document.getElementById('m_g').textContent = G.toFixed(2);
+  document.getElementById('m_v').textContent = V_m3.toFixed(1);
+  document.getElementById('m_ceq').textContent = Math.round(Ceq).toLocaleString();
+
+  const wCard = document.getElementById('m_warn_card');
+  if (t5000 !== null) {
+    document.getElementById('m_warn_label').textContent = '5,000 ppm 到達';
+    document.getElementById('m_warn_time').textContent = t5000;
+    document.getElementById('m_warn_unit').textContent = '分後（頭痛・倦怠の恐れ）';
+    wCard.className = 'metric highlight';
+  } else {
+    document.getElementById('m_warn_label').textContent = '5,000 ppm';
+    document.getElementById('m_warn_time').textContent = '未到達';
+    document.getElementById('m_warn_unit').textContent = '（シミュレーション期間内）';
+    wCard.className = 'metric ok';
+  }
+
+  // Chart
+  const maxC = Math.max(...concs, 6000);
+  const yMax = Math.min(Math.ceil(maxC * 1.2 / 1000) * 1000, 65000);
+
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(document.getElementById('co2chart'), {
+    type: 'line',
+    data: {
+      labels: times,
+      datasets: [{
+        label: 'CO2濃度 (ppm)',
+        data: concs,
+        borderColor: '#1a7a54',
+        backgroundColor: 'rgba(26,122,84,0.07)',
+        borderWidth: 2.5,
+        pointRadius: 0,
+        tension: 0.3,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: ctx => `${ctx[0].label} 分後`,
+            label: ctx => `CO2: ${ctx.parsed.y.toLocaleString()} ppm`
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: '経過時間（分）', font: { size: 11 }, color: '#9e9e98' },
+          ticks: { color: '#9e9e98', font: { size: 11 }, maxTicksLimit: 10 },
+          grid: { color: 'rgba(0,0,0,0.06)' }
+        },
+        y: {
+          min: 0, max: yMax,
+          title: { display: true, text: 'CO2濃度（ppm）', font: { size: 11 }, color: '#9e9e98' },
+          ticks: { color: '#9e9e98', font: { size: 11 }, callback: v => v.toLocaleString() },
+          grid: { color: 'rgba(0,0,0,0.06)' }
+        }
+      }
+    },
+    plugins: [{
+      id: 'bands',
+      beforeDraw(chart) {
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea) return;
+        const yS = scales.y;
+        const band = (lo, hi, color) => {
+          const top = yS.getPixelForValue(Math.min(hi, yS.max));
+          const bot = yS.getPixelForValue(Math.max(lo, yS.min));
+          if (bot <= top) return;
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.fillRect(chartArea.left, top, chartArea.right - chartArea.left, bot - top);
+          ctx.restore();
+        };
+        band(40000, 65000, 'rgba(192,57,43,0.09)');
+        band(5000, 40000, 'rgba(196,122,10,0.08)');
+        band(2000, 5000, 'rgba(26,95,168,0.07)');
+        const thresholds = [
+          { v: 40000, c: 'rgba(192,57,43,0.75)', label: '40,000 ppm  酸欠危険' },
+          { v: 5000,  c: 'rgba(196,122,10,0.85)', label: '5,000 ppm  頭痛・倦怠' },
+          { v: 2000,  c: 'rgba(26,95,168,0.75)', label: '2,000 ppm  注意' },
+        ];
+        thresholds.forEach(({ v, c, label }) => {
+          if (v > yS.max) return;
+          const y = yS.getPixelForValue(v);
+          ctx.save();
+          ctx.strokeStyle = c;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(chartArea.left, y);
+          ctx.lineTo(chartArea.right, y);
+          ctx.stroke();
+          ctx.fillStyle = c;
+          ctx.font = '500 10px "Noto Sans JP", sans-serif';
+          ctx.fillText(label, chartArea.left + 6, y - 3);
+          ctx.restore();
+        });
+      }
+    }]
+  });
+}
+
+// ─── AIアドバイス生成 ───────────────────────────────────────
+async function showAdvice() {
+  if (!simResult) return;
+
+  const btn = document.getElementById('btn_advice');
+  const panel = document.getElementById('advice_panel');
+  const content = document.getElementById('advice_content');
+  const badge = document.getElementById('advice_level_badge');
+
+  btn.disabled = true;
+  panel.classList.add('visible');
+  content.innerHTML = '<div class="advice-loading"><div class="spinner"></div>AIが状況を分析しています...</div>';
+
+  // リスクレベル判定
+  const { Ceq, t5000, t40000, n, G, Gdi, V_m3, persons } = simResult;
+  let level, levelLabel, levelClass;
+  if (t40000 !== null || Ceq >= 40000) {
+    level = 'danger'; levelLabel = '🔴 危険'; levelClass = 'level-danger';
+  } else if (t5000 !== null || Ceq >= 5000) {
+    level = 'caution'; levelLabel = '🟡 要注意'; levelClass = 'level-caution';
+  } else {
+    level = 'safe'; levelLabel = '🟢 比較的安全'; levelClass = 'level-safe';
+  }
+  badge.textContent = levelLabel;
+  badge.className = 'alevel ' + levelClass;
+
+  // ── モックAPI（GitHub公開用・実APIキー不要） ──────────────────
+  // 本番化時はこのブロックを削除し、下のコメントアウトを解除してください。
+  await new Promise(r => setTimeout(r, 1200)); // API応答を模した待機
+  content.innerHTML = renderFallback(simResult, level);
+  // ── ここまでモック ────────────────────────────────────────────
+
+  // ── 実API呼び出し（本番用・上のモックブロックと差し替え） ──────
+  // const prompt = `あなたは労働安全衛生の専門家です。以下の葬儀場のCO2シミュレーション結果に基づき、
+  // 現場管理者向けに安全対策アドバイスを日本語で提供してください。
+  // 室容積：${V_m3.toFixed(1)} m³ / 換気回数：${n}回/hr / CO2発生速度：${G.toFixed(2)} L/min
+  // 平衡CO2濃度：${Math.round(Ceq).toLocaleString()} ppm / リスクレベル：${levelLabel}
+  // 以下3セクションを箇条書き3〜5項目で：
+  // ## 1. 閾値を超えないための対策（設備・換気面）
+  // ## 2. 設備対応が難しい場合の代替策（教育・掲示・運用面）
+  // ## 3. 作業者・参列者の安全確保ポイント（注意喚起）`;
+  // try {
+  //   const response = await fetch('https://api.anthropic.com/v1/messages', {
+  //     method: 'POST',
+  //     headers: { 'Content-Type': 'application/json' },
+  //     body: JSON.stringify({
+  //       model: 'claude-sonnet-4-20250514',
+  //       max_tokens: 1000,
+  //       messages: [{ role: 'user', content: prompt }]
+  //     })
+  //   });
+  //   const data = await response.json();
+  //   const text = data.content?.map(b => b.text || '').join('') || '';
+  //   content.innerHTML = renderAdvice(text, level);
+  // } catch (e) {
+  //   content.innerHTML = renderFallback(simResult, level);
+  // }
+  // ── ここまで実API ──────────────────────────────────────────────
+}
+
+// マークダウン風テキストをHTMLに変換
+function renderAdvice(text, level) {
+  const sections = text.split(/##\s+\d+\.\s+/).filter(s => s.trim());
+  const titles = [...text.matchAll(/##\s+\d+\.\s+(.+)/g)].map(m => m[1]);
+
+  if (sections.length < 2) {
+    // フォールバック：プレーンテキストをそのまま表示
+    return `<div class="advice-section"><ul class="advice-list">${
+      text.split('\n').filter(l => l.trim() && !l.startsWith('#'))
+        .map(l => `<li>${l.replace(/^[-・▸]\s*/, '')}</li>`).join('')
+    }</ul></div>`;
+  }
+
+  return sections.map((sec, i) => {
+    const items = sec.split('\n')
+      .filter(l => l.trim() && !l.match(/^#{1,3}/))
+      .map(l => l.replace(/^[-・▸*]\s*/, '').trim())
+      .filter(l => l.length > 0);
+    const isUrgent = (level === 'danger' && i === 0);
+    return `<div class="advice-section">
+      <div class="advice-section-title">${titles[i] || ('対策 ' + (i+1))}</div>
+      <ul class="advice-list">${items.map(item =>
+        `<li class="${isUrgent ? 'urgent' : ''}">${item}</li>`
+      ).join('')}</ul>
+    </div>`;
+  }).join('');
+}
+
+// API失敗時のフォールバック（ローカル生成）
+function renderFallback(r, level) {
+  const { Ceq, t5000, t40000, n } = r;
+
+  const s1 = level === 'danger' ? [
+    '直ちに全員退室し、ドアと窓をすべて開けて強制換気を行う',
+    '換気扇・空調を最大稼働させ、換気回数を3回/hr以上に引き上げる',
+    '作業再開はCO2センサーで2,000 ppm以下を確認してから',
+    'ドライアイス使用量を半減、または棺外から棺内に移動して気化速度を下げる',
+  ] : level === 'caution' ? [
+    `換気回数を現在の${n}回/hrから2倍以上（推奨3回/hr以上）に増強する`,
+    '窓・ドアを開け、扇風機や換気扇で積極的に外気を取り込む',
+    '使用するドライアイス量を減らし、気化速度を抑える',
+    '作業者の連続在室時間を30分以内に制限し、交代制にする',
+  ] : [
+    `現状の換気回数（${n}回/hr）を維持しつつ、定期的な換気状態の確認を続ける`,
+    'CO2センサーを設置し、2,000 ppmを超えたら換気強化のルールを設ける',
+    'ドライアイス使用時は必ず換気の確認を作業前に行う習慣をつける',
+  ];
+
+  const s2 = [
+    'ドアや窓の「必ず開ける」ルールを文書化し、全スタッフに周知する',
+    'CO2濃度の危険レベルを示した掲示物（2,000/5,000/40,000 ppm）を室内に貼る',
+    '新人教育にCO2リスクの説明を必ず組み込む',
+    'ドライアイス取扱い手順書に換気確認を必須ステップとして追加する',
+  ];
+
+  const s3 = [
+    '頭痛・めまい・息苦しさを感じたら即座に退室し、新鮮な空気を吸う',
+    level === 'danger' ? '参列者の長時間滞在を避け、換気されていることを案内する' : '参列者に対し、長時間の密閉空間滞在を控えるよう案内する',
+    '単独作業を禁止し、必ず2名以上で行動する（異変を互いに確認できるように）',
+    'CO2センサーのアラームが鳴ったら、理由を確認せず全員が即時退室するルールを徹底する',
+  ];
+
+  const sections = [
+    { title: '閾値を超えないための対策（設備・換気面）', items: s1, urgent: level === 'danger' },
+    { title: '設備対応が難しい場合の代替策（教育・掲示・運用）', items: s2, urgent: false },
+    { title: '作業者・参列者の安全確保ポイント', items: s3, urgent: false },
+  ];
+
+  return sections.map(sec => `
+    <div class="advice-section">
+      <div class="advice-section-title">${sec.title}</div>
+      <ul class="advice-list">
+        ${sec.items.map(item => `<li class="${sec.urgent ? 'urgent' : ''}">${item}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+updateVol();
+</script>
+</body>
+</html>
